@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net;">
+  <title>SQLPilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="lib/sql-formatter.min.js"></script>
+  <script src="lib/mysql.umd.js"></script>
+  <style>
+    :root {
+      --monaco-font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Source Han Sans CN", ui-monospace, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <ellipse cx="12" cy="6" rx="8" ry="3" stroke="#3ecf8e" stroke-width="2"/>
+            <path d="M4 6v6c0 1.657 3.582 3 8 3s8-1.343 8-3V6" stroke="#3ecf8e" stroke-width="2"/>
+            <path d="M4 12v6c0 1.657 3.582 3 8 3s8-1.343 8-3v-6" stroke="#3ecf8e" stroke-width="2"/>
+          </svg>
+          <span class="logo-text" data-i18n="appName">数据库连接工具</span>
+        </div>
+      </div>
+      
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-tab="connections">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <ellipse cx="12" cy="6" rx="8" ry="3" stroke="currentColor" stroke-width="2"/>
+            <path d="M4 6v6c0 1.657 3.582 3 8 3s8-1.343 8-3V6" stroke="currentColor" stroke-width="2"/>
+            <path d="M4 12v6c0 1.657 3.582 3 8 3s8-1.343 8-3v-6" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span>连接</span>
+        </button>
+        <button class="sidebar-tab" data-tab="workspace">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          <span>工作目录</span>
+        </button>
+      </div>
+
+      <div class="sidebar-content">
+        <div id="connections-panel" class="sidebar-panel">
+          <div class="sidebar-panel-header">
+            <button id="btn-new-connection" class="btn btn-secondary btn-sm">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              <span data-i18n="newConnection">新建连接</span>
+            </button>
+          </div>
+          <div id="tree-container" class="tree-container"></div>
+        </div>
+        <div id="workspace-panel" class="sidebar-panel" style="display:none;">
+          <div class="sidebar-panel-header">
+            <button id="btn-new-folder" class="btn btn-secondary btn-sm" title="新建文件夹">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2 4v7a1 1 0 001 1h8a1 1 0 001-1V5.5a1 1 0 00-1-1H7.5L6 3H3a1 1 0 00-1 1z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                <path d="M7 7v3M5.5 8.5h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button id="btn-open-workspace-dir" class="btn btn-secondary btn-sm" title="打开工作目录">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M1.5 3.5v7a1 1 0 001 1h9a1 1 0 001-1V5a1 1 0 00-1-1H7.5L5.5 2.5H2.5a1 1 0 00-1 1z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                <path d="M5 8h4M5 10h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button id="btn-toggle-expand" class="btn btn-secondary btn-sm" title="全部展开/折叠">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" id="icon-expand">
+                <path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" id="icon-collapse" style="display:none;">
+                <path d="M3 9l4-4 4 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button id="btn-refresh-workspace" class="btn btn-secondary btn-sm" title="刷新">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M11.5 7a4.5 4.5 0 11-1.5-3.36" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                <path d="M10 1.5v2h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button id="btn-settings-workspace" class="btn btn-secondary btn-sm" title="设置工作目录">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
+                <path d="M7 1v2M7 11v2M1 7h2M11 7h2M2.8 2.8l1.4 1.4M9.8 9.8l1.4 1.4M11.2 2.8l-1.4 1.4M4.2 9.8l-1.4 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <div id="workspace-tree" class="tree-container"></div>
+        </div>
+      </div>
+    </aside>
+
+    <div id="sidebar-toggle" class="sidebar-toggle" title="折叠/展开">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <main class="main">
+      <div class="query-panel">
+        <div class="editor-toolbar">
+          <div class="toolbar-left">
+            <button id="btn-new-sql-favorite" class="btn btn-secondary btn-sm" title="保存当前SQL">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M11 12H3a1 1 0 01-1-1V3a1 1 0 011-1h5l3 3v7a1 1 0 01-1 1z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                <path d="M9 2v3h3M5 9h4M5 11h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              <span>保存SQL</span>
+            </button>
+            <button id="btn-check-syntax" class="btn btn-secondary btn-sm" title="检查 SQL 语法">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M5.5 1.5l-4 4.5 4 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M8.5 1.5l4 4.5-4 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>语法检查</span>
+            </button>
+            <button id="btn-execute" class="btn btn-primary btn-sm" disabled>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M3 2l9 5-9 5V2z" fill="currentColor"/>
+              </svg>
+              <span data-i18n="execute">执行</span>
+            </button>
+            <span class="toolbar-hint">Ctrl+Enter</span>
+            <select id="select-connection" class="toolbar-select" disabled>
+              <option value="" data-i18n="selectConnection">选择连接</option>
+            </select>
+            <select id="select-database" class="toolbar-select" disabled>
+              <option value="" data-i18n="selectDatabase">选择数据库</option>
+            </select>
+          </div>
+          <div class="toolbar-right">
+            <button id="btn-format" class="btn btn-secondary btn-sm" title="格式化 SQL">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2 3h10M2 6h7M2 9h10M2 12h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              <span data-i18n="format">格式化</span>
+            </button>
+            <div class="snippet-dropdown-wrap">
+              <button id="btn-snippet" class="btn btn-secondary btn-sm" title="SQL 片段">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <rect x="1.5" y="1.5" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.3"/>
+                  <path d="M4 5h6M4 7.5h4M4 10h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                </svg>
+                <span>片段</span>
+                <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M1 3l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              </button>
+              <div id="snippet-dropdown" class="snippet-dropdown" style="display:none;">
+                <div class="snippet-group">
+                  <div class="snippet-group-title">CTE</div>
+                  <div class="snippet-item" data-snippet="WITH cte AS (\n  SELECT \n    \nFROM \n    \nWHERE \n)\nSELECT * FROM cte;">WITH ... AS (CTE)</div>
+                  <div class="snippet-item" data-snippet="WITH RECURSIVE cte AS (\n  SELECT \n  UNION ALL\n  SELECT \n    FROM cte\n)\nSELECT * FROM cte;">WITH RECURSIVE (递归CTE)</div>
+                </div>
+                <div class="snippet-group">
+                  <div class="snippet-group-title">窗口函数</div>
+                  <div class="snippet-item" data-snippet="ROW_NUMBER() OVER (PARTITION BY  ORDER BY ) AS rn">ROW_NUMBER()</div>
+                  <div class="snippet-item" data-snippet="RANK() OVER (PARTITION BY  ORDER BY ) AS rnk">RANK()</div>
+                  <div class="snippet-item" data-snippet="LAG(col, 1) OVER (ORDER BY ) AS prev_val">LAG()</div>
+                  <div class="snippet-item" data-snippet="LEAD(col, 1) OVER (ORDER BY ) AS next_val">LEAD()</div>
+                  <div class="snippet-item" data-snippet="SUM(col) OVER (PARTITION BY  ORDER BY  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total">SUM() RUNNING</div>
+                </div>
+                <div class="snippet-group">
+                  <div class="snippet-group-title">JOIN</div>
+                  <div class="snippet-item" data-snippet="FROM a\nINNER JOIN b ON a.id = b.a_id">INNER JOIN</div>
+                  <div class="snippet-item" data-snippet="FROM a\nLEFT JOIN b ON a.id = b.a_id">LEFT JOIN</div>
+                  <div class="snippet-item" data-snippet="FROM a\nLEFT JOIN b ON a.id = b.a_id\n  AND b.is_active = 1">LEFT JOIN (带条件)</div>
+                </div>
+                <div class="snippet-group">
+                  <div class="snippet-group-title">聚合</div>
+                  <div class="snippet-item" data-snippet="SELECT \n  \nFROM \nGROUP BY \nHAVING \nORDER BY \nLIMIT 100;">GROUP BY 模板</div>
+                  <div class="snippet-item" data-snippet="SELECT \n  ,COUNT(*) AS cnt\n  ,SUM(col) AS total\n  ,AVG(col) AS avg_val\n  ,MAX(col) AS max_val\n  ,MIN(col) AS min_val\nFROM \nGROUP BY ;">聚合统计</div>
+                </div>
+                <div class="snippet-group">
+                  <div class="snippet-group-title">子查询</div>
+                  <div class="snippet-item" data-snippet="WHERE col IN (\n  SELECT \n  FROM \n  WHERE \n)">WHERE IN (子查询)</div>
+                  <div class="snippet-item" data-snippet="WHERE EXISTS (\n  SELECT 1\n  FROM \n  WHERE .id = .foreign_id\n)">WHERE EXISTS</div>
+                  <div class="snippet-item" data-snippet="FROM (\n  SELECT \n  FROM \n) AS tmp\nWHERE ">FROM (子查询) AS tmp</div>
+                </div>
+                <div class="snippet-group">
+                  <div class="snippet-group-title">条件</div>
+                  <div class="snippet-item" data-snippet="CASE WHEN  THEN  ELSE  END AS ">CASE WHEN</div>
+                  <div class="snippet-item" data-snippet="COALESCE(col, 'default') AS ">COALESCE</div>
+                  <div class="snippet-item" data-snippet="IF(col IS NULL, 'default', col) AS ">IF NULL</div>
+                </div>
+                <div class="snippet-group">
+                  <div class="snippet-group-title">字符串</div>
+                  <div class="snippet-item" data-snippet="CONCAT(col1, '-', col2, '-', col3) AS ">CONCAT 拼接</div>
+                  <div class="snippet-item" data-snippet="CONCAT_WS('-', col1, col2, col3) AS ">CONCAT_WS 分隔拼接</div>
+                  <div class="snippet-item" data-snippet="SUBSTRING(col, start_pos, length) AS ">SUBSTRING 截取</div>
+                  <div class="snippet-item" data-snippet="LEFT(col, n) AS ">LEFT 取前n字符</div>
+                  <div class="snippet-item" data-snippet="RIGHT(col, n) AS ">RIGHT 取后n字符</div>
+                  <div class="snippet-item" data-snippet="LENGTH(col) AS ">LENGTH 字符长度</div>
+                  <div class="snippet-item" data-snippet="CHAR_LENGTH(col) AS ">CHAR_LENGTH 字符数</div>
+                  <div class="snippet-item" data-snippet="UPPER(col) AS ">UPPER 大写</div>
+                  <div class="snippet-item" data-snippet="LOWER(col) AS ">LOWER 小写</div>
+                  <div class="snippet-item" data-snippet="TRIM(col) AS ">TRIM 去空格</div>
+                  <div class="snippet-item" data-snippet="LTRIM(col) AS ">LTRIM 左空格</div>
+                  <div class="snippet-item" data-snippet="RTRIM(col) AS ">RTRIM 右空格</div>
+                  <div class="snippet-item" data-snippet="REPLACE(col, 'old', 'new') AS ">REPLACE 替换</div>
+                  <div class="snippet-item" data-snippet="REVERSE(col) AS ">REVERSE 反转</div>
+                  <div class="snippet-item" data-snippet="LPAD(col, total_len, ' ') AS ">LPAD 左填充</div>
+                  <div class="snippet-item" data-snippet="RPAD(col, total_len, ' ') AS ">RPAD 右填充</div>
+                  <div class="snippet-item" data-snippet="INSERT(col, start, len, newstr) AS ">INSERT 替换指定位置</div>
+                  <div class="snippet-item" data-snippet="LOCATE('substring', col) AS ">LOCATE 查找位置</div>
+                  <div class="snippet-item" data-snippet="INSTR(col, 'substring') AS ">INSTR 查找位置</div>
+                  <div class="snippet-item" data-snippet="FIELD(val, 'a', 'b', 'c') AS ">FIELD 值位置</div>
+                  <div class="snippet-item" data-snippet="FIND_IN_SET(val, col) AS ">FIND_IN_SET 查集合</div>
+                  <div class="snippet-item" data-snippet="SUBSTRING_INDEX(col, ',', n) AS ">SUBSTRING_INDEX 按分隔取</div>
+                </div>
+                <div class="snippet-group">
+                  <div class="snippet-group-title">日期时间</div>
+                  <div class="snippet-item" data-snippet="NOW() AS ">NOW 当前时间</div>
+                  <div class="snippet-item" data-snippet="CURDATE() AS ">CURDATE 当前日期</div>
+                  <div class="snippet-item" data-snippet="CURTIME() AS ">CURTIME 当前时间</div>
+                  <div class="snippet-item" data-snippet="DATE(col) AS ">DATE 提取日期</div>
+                  <div class="snippet-item" data-snippet="YEAR(col) AS ">YEAR 年</div>
+                  <div class="snippet-item" data-snippet="MONTH(col) AS ">MONTH 月</div>
+                  <div class="snippet-item" data-snippet="DAY(col) AS ">DAY 日</div>
+                  <div class="snippet-item" data-snippet="HOUR(col) AS ">HOUR 时</div>
+                  <div class="snippet-item" data-snippet="MINUTE(col) AS ">MINUTE 分</div>
+                  <div class="snippet-item" data-snippet="SECOND(col) AS ">SECOND 秒</div>
+                  <div class="snippet-item" data-snippet="DATE_FORMAT(col, '%Y-%m-%d') AS ">DATE_FORMAT 格式化</div>
+                  <div class="snippet-item" data-snippet="STR_TO_DATE(col, '%Y-%m-%d') AS ">STR_TO_DATE 字符转日期</div>
+                  <div class="snippet-item" data-snippet="DATEDIFF(date1, date2) AS ">DATEDIFF 天数差</div>
+                  <div class="snippet-item" data-snippet="TIMESTAMPDIFF(HOUR, date1, date2) AS ">TIMESTAMPDIFF 时间差</div>
+                  <div class="snippet-item" data-snippet="DATE_ADD(col, INTERVAL 1 DAY) AS ">DATE_ADD 加天</div>
+                  <div class="snippet-item" data-snippet="DATE_SUB(col, INTERVAL 1 DAY) AS ">DATE_SUB 减天</div>
+                  <div class="snippet-item" data-snippet="EXTRACT(YEAR FROM col) AS ">EXTRACT 提取</div>
+                  <div class="snippet-item" data-snippet="UNIX_TIMESTAMP(col) AS ">UNIX_TIMESTAMP 时间戳</div>
+                  <div class="snippet-item" data-snippet="FROM_UNIXTIME(col) AS ">FROM_UNIXTIME 时间戳转日期</div>
+                  <div class="snippet-item" data-snippet="LAST_DAY(col) AS ">LAST_DAY 月末日期</div>
+                  <div class="snippet-item" data-snippet="DAYOFWEEK(col) AS ">DAYOFWEEK 星期几</div>
+                  <div class="snippet-item" data-snippet="QUARTER(col) AS ">QUARTER 季度</div>
+                  <div class="snippet-item" data-snippet="CONVERT_TZ(col, '+08:00', '+00:00') AS ">CONVERT_TZ 时区转换</div>
+                </div>
+              </div>
+            </div>
+            <button id="btn-split" class="btn btn-secondary btn-sm" title="分屏编辑同一份SQL">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" id="icon-split">
+                <rect x="1" y="2" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.2"/>
+                <line x1="7" y1="2" x2="7" y2="12" stroke="currentColor" stroke-width="1.2"/>
+              </svg>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" id="icon-unsolid" style="display:none;">
+                <rect x="1" y="2" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.2"/>
+              </svg>
+            </button>
+            <button id="btn-font-decrease" class="btn btn-secondary btn-sm" title="减小字体">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <text x="2" y="10" font-size="8" font-weight="600" fill="currentColor" font-family="sans-serif">A</text>
+                <line x1="9" y1="7" x2="13" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button id="btn-font-increase" class="btn btn-secondary btn-sm" title="增大字体">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <text x="1" y="11" font-size="10" font-weight="600" fill="currentColor" font-family="sans-serif">A</text>
+                <line x1="10" y1="5" x2="10" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <line x1="8" y1="7" x2="12" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button id="btn-theme" class="btn btn-secondary btn-sm" title="切换主题">
+              <svg id="icon-theme-light" width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="3" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M7 1.5v1.5M7 11v1.5M1.5 7H3M11 7h1.5M3.1 3.1l1.1 1.1M9.8 9.8l1.1 1.1M3.1 10.9l1.1-1.1M9.8 4.2l1.1-1.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              <svg id="icon-theme-dark" width="14" height="14" viewBox="0 0 14 14" fill="none" style="display:none;">
+                <path d="M11.5 8.5a5 5 0 0 1-7-7A5 5 0 1 0 11.5 8.5z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <span id="query-status" class="query-status"></span>
+          </div>
+        </div>
+        <div class="tab-bar" id="tab-bar">
+          <button id="btn-new-tab" class="btn-new-tab" title="新建标签页">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <div class="tab-list" id="tab-list"></div>
+        </div>
+        <div id="split-container" class="split-container">
+          <div id="editor" class="editor"></div>
+          <div id="split-resize" class="split-resize" style="display:none;"></div>
+          <div id="editor-secondary" class="editor" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div id="resize-handle" class="resize-handle"></div>
+
+      <div id="result-panel" class="result-panel">
+        <div class="result-toolbar">
+          <div class="toolbar-left">
+            <span class="toolbar-label" data-i18n="results">结果</span>
+            <label class="toolbar-checkbox">
+              <input type="checkbox" id="show-comments">
+              <span data-i18n="showComments">显示字段注释</span>
+            </label>
+            <label class="toolbar-checkbox">
+              <input type="checkbox" id="fit-column-width">
+              <span data-i18n="fitColumnWidth">最小列宽</span>
+            </label>
+            <label class="toolbar-checkbox">
+              <input type="checkbox" id="enable-freeze">
+              <span data-i18n="enableFreeze">固定列</span>
+            </label>
+          </div>
+          <div class="toolbar-right">
+            <span id="result-info" class="result-info"></span>
+            <label class="toolbar-checkbox">
+              <input type="checkbox" id="enable-pagination" checked>
+              <span data-i18n="enablePagination">分页</span>
+            </label>
+            <div class="page-size-group">
+              <span data-i18n="perPage">每页</span>
+              <input type="number" id="page-size" class="page-size-input" value="20" min="10" max="1000" step="10">
+              <span data-i18n="rowsUnit">条</span>
+            </div>
+            <div id="pagination" class="pagination" style="display:none;">
+              <button id="btn-prev-page" class="btn btn-secondary btn-sm" disabled>
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path d="M8 2L4 6l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <span id="page-info" class="page-info">1 / 1</span>
+              <button id="btn-next-page" class="btn btn-secondary btn-sm" disabled>
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path d="M4 2l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="result-tabs" id="result-tabs" style="display:none;">
+          <div class="result-tabs-list" id="result-tabs-list"></div>
+          <button id="btn-clear-tabs" class="btn btn-secondary btn-sm" title="清除所有标签">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <div id="result-container" class="result-container">
+          <div class="empty-state">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <ellipse cx="24" cy="12" rx="16" ry="6" stroke="#dfdfdf" stroke-width="2"/>
+              <path d="M8 12v12c0 3.314 7.163 6 16 6s16-2.686 16-6V12" stroke="#dfdfdf" stroke-width="2"/>
+              <path d="M8 24v12c0 3.314 7.163 6 16 6s16-2.686 16-6V24" stroke="#dfdfdf" stroke-width="2"/>
+            </svg>
+            <p data-i18n="executeQueryHint">执行查询查看结果</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Connection Modal -->
+  <div id="modal-overlay" class="modal-overlay" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="form-title" data-i18n="newConnection">新建连接</h2>
+        <button id="btn-modal-close" class="btn-icon modal-close">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="conn-name" data-i18n="name">名称</label>
+            <input type="text" id="conn-name" data-i18n-placeholder="namePlaceholder" placeholder="我的数据库">
+          </div>
+          <div class="form-group">
+            <label for="conn-host" data-i18n="host">主机</label>
+            <input type="text" id="conn-host" data-i18n-placeholder="hostPlaceholder" placeholder="localhost" value="localhost">
+          </div>
+          <div class="form-group">
+            <label for="conn-port" data-i18n="port">端口</label>
+            <input type="number" id="conn-port" data-i18n-placeholder="portPlaceholder" placeholder="3306" value="3306">
+          </div>
+          <div class="form-group">
+            <label for="conn-user" data-i18n="user">用户</label>
+            <input type="text" id="conn-user" data-i18n-placeholder="userPlaceholder" placeholder="root" value="root">
+          </div>
+          <div class="form-group">
+            <label for="conn-password" data-i18n="password">密码</label>
+            <input type="password" id="conn-password" data-i18n-placeholder="passwordPlaceholder" placeholder="••••••">
+          </div>
+          <div class="form-group">
+            <label for="conn-database" data-i18n="database">数据库</label>
+            <input type="text" id="conn-database" data-i18n-placeholder="databasePlaceholder" placeholder="可选">
+          </div>
+        </div>
+        <div id="connection-status" class="connection-status"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-delete" class="btn btn-danger" style="display:none;" data-i18n="delete">删除</button>
+        <div class="modal-footer-right">
+          <button id="btn-test" class="btn btn-secondary" data-i18n="testConnection">测试连接</button>
+          <button id="btn-save" class="btn btn-primary" data-i18n="save">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
